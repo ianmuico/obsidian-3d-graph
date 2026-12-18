@@ -3,7 +3,7 @@ import type BrainGraph3DPlugin from "./main";
 import { BrainGraphRenderer, TouchKind } from "./renderer";
 import type { BrainGraphSettings } from "./settings";
 
-export const VIEW_TYPE = "brain-graph-3d";
+export const VIEW_TYPE = "vault-depth-graph";
 
 export class BrainGraphView extends ItemView {
   private renderer: BrainGraphRenderer | null = null;

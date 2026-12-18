@@ -22,9 +22,16 @@ leaving the graph.
 
 1. Download `main.js`, `manifest.json` and `styles.css` from the
    [latest release](https://github.com/ianmuico/obsidian-3d-graph/releases/latest).
-2. Copy them into `<your vault>/.obsidian/plugins/brain-graph-3d/` (create the folder).
+2. Copy them into `<your vault>/.obsidian/plugins/vault-depth-graph/` (create the folder).
 3. In Obsidian: **Settings → Community plugins**, turn off Restricted mode if needed,
    press the refresh icon and enable **Brain Graph 3D**.
+
+### Upgrading from 1.0.0 or 1.0.1
+
+The plugin id changed to `vault-depth-graph` in 1.0.2 (Obsidian ids may only use letters
+and hyphens). Install 1.0.2 as above, copy `data.json` from the old
+`.obsidian/plugins/brain-graph-3d/` folder into the new one to keep your settings, then
+delete the old folder. BRAT users: remove the old entry and add the repo again.
 
 ## Open it
 
@@ -81,7 +88,7 @@ All settings apply live and are saved. Sliders and toggles are also behind the
 
 ## Activity file
 
-The plugin polls `<vault>/.obsidian/plugins/brain-graph-3d/activity.jsonl` every 1.5 s.
+The plugin polls `<vault>/.obsidian/plugins/vault-depth-graph/activity.jsonl` every 1.5 s.
 Any tool (for example an AI agent) can append one JSON object per line to light a note up:
 
 ```json

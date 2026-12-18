@@ -10,13 +10,13 @@
 # folder), set GRAPH_CONFIG_DIR to its name (default .obsidian).
 #
 # Paths can be vault-relative or absolute (inside the vault). Appends one JSON line
-# per path to <vault>/.obsidian/plugins/brain-graph-3d/activity.jsonl and keeps the
+# per path to <vault>/.obsidian/plugins/vault-depth-graph/activity.jsonl and keeps the
 # file short. It never touches the notes themselves.
 set -euo pipefail
 
 VAULT="${GRAPH_VAULT:?set GRAPH_VAULT to your vault folder}"
 VAULT="${VAULT%/}"
-FILE="$VAULT/${GRAPH_CONFIG_DIR:-.obsidian}/plugins/brain-graph-3d/activity.jsonl"
+FILE="$VAULT/${GRAPH_CONFIG_DIR:-.obsidian}/plugins/vault-depth-graph/activity.jsonl"
 KIND="read"
 if [[ "${1:-}" == "-w" ]]; then KIND="write"; shift; fi
 if [[ $# -eq 0 ]]; then

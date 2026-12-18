@@ -107,3 +107,22 @@ test("layout of 10,000 notes finishes in a few seconds", () => {
   layoutNodes(g.nodes, { nodeSpacing: 1, clusterGap: 1.5, thickness: 0.06 });
   assert.ok(Date.now() - t < 4000, `took ${Date.now() - t} ms`);
 });
+
+test("manifest follows Obsidian's directory rules", async () => {
+  const { readFileSync } = await import("node:fs");
+  const m = JSON.parse(readFileSync("manifest.json", "utf8")) as Record<string, unknown>;
+  const versions = JSON.parse(readFileSync("versions.json", "utf8")) as Record<string, string>;
+  const id = m.id as string;
+  assert.match(id, /^[a-z]+(-[a-z]+)*$/, "id: lowercase letters and hyphens only");
+  assert.ok(!id.includes("obsidian") && !id.endsWith("plugin"), "id: no 'obsidian', not ending in 'plugin'");
+  const name = m.name as string;
+  assert.match(name, /^[A-Za-z0-9 +()-]+$/, "name: Basic Latin, no punctuation");
+  assert.ok(!/obsidian|obsi-|-sidian|plugin/i.test(name), "name: no Obsidian or Plugin");
+  const desc = m.description as string;
+  assert.ok(desc.length <= 250 && desc.endsWith("."), "description: max 250 chars, ends with a period");
+  assert.ok(!/^this is a plugin/i.test(desc) && !/obsidian/i.test(desc));
+  assert.match(m.version as string, /^\d+\.\d+\.\d+$/);
+  assert.equal(versions[m.version as string], m.minAppVersion);
+  assert.equal(typeof m.isDesktopOnly, "boolean");
+  assert.ok(m.author && m.minAppVersion && !("fundingUrl" in m));
+});

@@ -1,7 +1,7 @@
 {
-  "id": "brain-graph-3d",
+  "id": "vault-depth-graph",
   "name": "Brain Graph 3D",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "minAppVersion": "1.4.0",
   "description": "Shows your vault as an interactive 3D graph: notes on a sphere, clustered and coloured by folder, with signals firing along links.",
   "author": "Ian Muico",
