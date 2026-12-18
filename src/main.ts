@@ -18,7 +18,8 @@ export default class BrainGraph3DPlugin extends Plugin {
   /** Recent touches, so a view opened later still shows them. */
   private activity: ActivityEntry[] = [];
   private activityMtime = 0;
-  private activityLastTs = 0;
+  /** Activity lines already shown ("ts|kind|path"), so equal or out-of-order timestamps still count. */
+  private activitySeen = new Set<string>();
 
   async onload() {
     this.settings = cleanSettings(await this.loadData());
@@ -78,8 +79,23 @@ export default class BrainGraph3DPlugin extends Plugin {
 
   async updateSettings(next: BrainGraphSettings, from?: BrainGraphView) {
     this.settings = next;
-    await this.saveData(next);
+    this.savePending = true;
+    this.saveSoon();
     for (const v of this.views()) if (v !== from) v.applySettings(next);
+  }
+
+  /** Sliders fire many changes per second; write data.json once they stop. */
+  private savePending = false;
+  private saveSoon = debounce(() => this.flushSave(), 400, true);
+
+  private flushSave() {
+    if (!this.savePending) return;
+    this.savePending = false;
+    void this.saveData(this.settings);
+  }
+
+  onunload() {
+    this.flushSave();
   }
 
   /** Light a random note in every open view, the way AI activity does. */
@@ -111,21 +127,23 @@ export default class BrainGraph3DPlugin extends Plugin {
       if (!stat || stat.mtime === this.activityMtime) return;
       this.activityMtime = stat.mtime;
       const cutoff = Date.now() - this.settings.activitySeconds * 1000;
-      let newest = this.activityLastTs;
+      const seen = new Set<string>();
       for (const line of (await adapter.read(path)).split("\n")) {
         if (!line.trim()) continue;
         try {
           const e = JSON.parse(line) as Partial<ActivityEntry>;
           if (typeof e.path !== "string" || typeof e.ts !== "number") continue;
-          if (e.ts <= this.activityLastTs || e.ts < cutoff) continue;
+          if (e.ts < cutoff) continue;
           const p = e.path.endsWith(".md") ? e.path : `${e.path}.md`;
-          this.touch(p, e.kind === "write" ? "write" : "read", e.ts);
-          newest = Math.max(newest, e.ts);
+          const kind: TouchKind = e.kind === "write" ? "write" : "read";
+          const key = `${e.ts}|${kind}|${p}`;
+          seen.add(key);
+          if (!this.activitySeen.has(key)) this.touch(p, kind, e.ts);
         } catch {
           // ignore malformed lines
         }
       }
-      this.activityLastTs = newest;
+      this.activitySeen = seen;
     } catch {
       // file missing: nothing to do
     }

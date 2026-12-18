@@ -95,6 +95,7 @@ Any tool (for example an AI agent) can append one JSON object per line to light 
 export GRAPH_VAULT=/path/to/vault
 scripts/graph-touch.sh "Projects/Apollo/status.md"
 scripts/graph-touch.sh -w "Projects/Apollo/decisions.md"   # report a write
+# custom config folder? also set GRAPH_CONFIG_DIR (default .obsidian)
 ```
 
 ## Develop

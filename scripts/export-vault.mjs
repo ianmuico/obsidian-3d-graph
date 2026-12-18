@@ -32,7 +32,12 @@ const resolve = (raw) => {
   const target = raw.split(/[|#^]/)[0].trim().replace(/\.md$/, "").toLowerCase();
   if (!target) return null;
   if (!target.includes("/")) return byName.get(target) ?? null;
-  return paths.find((p) => p.toLowerCase().replace(/\.md$/, "").endsWith(target)) ?? null;
+  return (
+    paths.find((p) => {
+      const q = p.toLowerCase().replace(/\.md$/, "");
+      return q === target || q.endsWith(`/${target}`);
+    }) ?? null
+  );
 };
 
 const links = {};

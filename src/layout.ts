@@ -86,7 +86,7 @@ function dir(lat: number, lon: number): V3 {
   return [Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon)];
 }
 
-function fibonacci(n: number): V3[] {
+export function fibonacci(n: number): V3[] {
   const out: V3[] = [];
   for (let i = 0; i < n; i++) {
     const y = 1 - (2 * (i + 0.5)) / n;
@@ -110,17 +110,48 @@ const norm = (a: V3): V3 => {
 function partition(points: V3[], seeds: V3[], cap: number[], passes: number) {
   const P = points.length, G = seeds.length;
   const owner = new Int32Array(P);
-  const order = new Uint32Array(P * G);
-  const score = new Float32Array(P * G);
+  // Each point only bids for its K nearest seeds (far groups never win it anyway), and
+  // (point, group) pairs are sorted with a native numeric sort: each key packs the
+  // quantised distance into the high bits and the pair index into the low bits.
+  const K = Math.min(G, 12);
+  const N = P * K;
+  const idxBits = Math.max(1, Math.ceil(Math.log2(N + 1)));
+  const idxScale = 2 ** idxBits;
+  const scoreScale = 2 ** (52 - idxBits) - 1;
+  const keys = new Float64Array(N);
+  const pairGroup = new Int32Array(N);
+  const near = new Float64Array(K);
+  const nearG = new Int32Array(K);
   for (let pass = 0; pass < passes; pass++) {
-    for (let p = 0; p < P; p++) for (let g = 0; g < G; g++) score[p * G + g] = -dot(points[p], seeds[g]);
-    for (let k = 0; k < P * G; k++) order[k] = k;
-    order.sort((a, b) => score[a] - score[b]);
+    for (let p = 0; p < P; p++) {
+      // Insertion-sort the K largest dots (nearest seeds).
+      let n = 0;
+      for (let g = 0; g < G; g++) {
+        const d = dot(points[p], seeds[g]);
+        if (n === K && d <= near[K - 1]) continue;
+        let j = n < K ? n++ : K - 1;
+        while (j > 0 && near[j - 1] < d) {
+          near[j] = near[j - 1];
+          nearG[j] = nearG[j - 1];
+          j--;
+        }
+        near[j] = d;
+        nearG[j] = g;
+      }
+      for (let j = 0; j < K; j++) {
+        const k = p * K + j;
+        pairGroup[k] = nearG[j];
+        // 1 - dot is 0 (same direction) .. 2 (opposite).
+        keys[k] = Math.floor(((1 - near[j]) / 2) * scoreScale) * idxScale + k;
+      }
+    }
+    keys.sort();
     const left = cap.map((c) => Math.round(c));
     owner.fill(-1);
     let done = 0;
-    for (let k = 0; k < order.length && done < P; k++) {
-      const p = (order[k] / G) | 0, g = order[k] % G;
+    for (let i = 0; i < N && done < P; i++) {
+      const k = keys[i] % idxScale;
+      const p = (k / K) | 0, g = pairGroup[k];
       if (owner[p] >= 0 || left[g] <= 0) continue;
       owner[p] = g;
       left[g]--;
@@ -145,22 +176,39 @@ function partition(points: V3[], seeds: V3[], cap: number[], passes: number) {
   return owner;
 }
 
-/** Mark points within `gap` radians of another group's point as gutter (-1). */
-function carveGutters(points: V3[], owner: Int32Array, gap: number) {
+/**
+ * Mark points within `gap` radians of another group's point as gutter (-1). Points are
+ * bucketed in a 3D grid with cells one gap wide, so only neighbouring cells are compared.
+ */
+export function carveGutters(points: V3[], owner: Int32Array, gap: number) {
   const out = Int32Array.from(owner);
   if (gap <= 0) return out;
   const cg = Math.cos(gap);
-  const P = points.length;
-  for (let p = 0; p < P; p++) {
+  const cell = 2 * Math.sin(Math.min(Math.PI, gap) / 2); // chord length of the gap angle
+  const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
+  const grid = new Map<string, number[]>();
+  const cells = points.map((p) => [Math.floor(p[0] / cell), Math.floor(p[1] / cell), Math.floor(p[2] / cell)]);
+  cells.forEach(([x, y, z], i) => {
+    const k = key(x, y, z);
+    const list = grid.get(k);
+    if (list) list.push(i);
+    else grid.set(k, [i]);
+  });
+  for (let p = 0; p < points.length; p++) {
     const a = points[p];
-    for (let q = 0; q < P; q++) {
-      // Only one side of a boundary gives up its points per pair, so the gutter is `gap` wide.
-      if (owner[q] === owner[p] || owner[q] > owner[p]) continue;
-      if (dot(a, points[q]) > cg) {
-        out[p] = -1;
-        break;
-      }
-    }
+    const [cx, cy, cz] = cells[p];
+    search: for (let dx = -1; dx <= 1; dx++)
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dz = -1; dz <= 1; dz++) {
+          for (const q of grid.get(key(cx + dx, cy + dy, cz + dz)) ?? []) {
+            // Only one side of a boundary gives up its points per pair, so the gutter is `gap` wide.
+            if (owner[q] === owner[p] || owner[q] > owner[p]) continue;
+            if (dot(a, points[q]) > cg) {
+              out[p] = -1;
+              break search;
+            }
+          }
+        }
   }
   return out;
 }

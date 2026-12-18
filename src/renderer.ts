@@ -66,6 +66,7 @@ export class BrainGraphRenderer {
   private neighbours = new Map<string, GraphNode[]>();
   private linkRefs: LinkRef[] = [];
   private brain: BrainLayout = { clusters: new Map(), radius: 100, inner: 92 };
+  private layoutKey = "";
   /** Camera distance that fits the whole brain; kept until the user zooms. */
   private fitDist = 0;
   private userZoomed = false;
@@ -91,6 +92,9 @@ export class BrainGraphRenderer {
   private last = 0;
   private dirty = true;
   private paused = false;
+  /** Paused while the view is scrolled out / in a background tab, or the window is hidden. */
+  private offscreen = false;
+  private docHidden = false;
   private frames = 0;
   private fpsWindow = 0;
   private fps = 0;
@@ -179,7 +183,10 @@ export class BrainGraphRenderer {
     root.addEventListener("keydown", this.onKey);
 
     this.applyViewSettings();
-    this.observer = new IntersectionObserver((e) => this.setPaused(!e[0].isIntersecting));
+    this.observer = new IntersectionObserver((e) => {
+      this.offscreen = !e[e.length - 1].isIntersecting;
+      this.updatePaused();
+    });
     this.observer.observe(root);
     document.addEventListener("visibilitychange", this.onVisibility);
     this.start();
@@ -253,6 +260,7 @@ export class BrainGraphRenderer {
     ) {
       const oldR = this.brain.radius;
       this.brain = this.layout(this.nodes, next);
+      this.layoutKey = "";
       this.settleTicks = 0;
       if (Math.abs(this.brain.radius - oldR) > 0.5) this.placeCamera();
     } else if (prev.nodeSize !== next.nodeSize) {
@@ -341,7 +349,19 @@ export class BrainGraphRenderer {
       { hideOrphans: s.hideOrphans, hideLogs: !s.showLogRing, areas: s.areaFolders.map((a) => a.folder) },
       this.input.mtimes,
     );
-    this.brain = this.layout(fresh.nodes, s);
+    // Layout is the slow part; skip it when no note, group, link count or layout setting changed.
+    const layoutKey = JSON.stringify([s.nodeSpacing, s.clusterGap, s.shellThickness, s.areaFolders.map((a) => a.folder)]) +
+      fresh.nodes.map((n) => `${n.id}\0${n.group}\0${n.degree}`).join("\n");
+    const oldR = this.brain.radius;
+    if (layoutKey === this.layoutKey) {
+      for (const n of fresh.nodes) {
+        const prev = this.nodesById.get(n.id)!;
+        Object.assign(n, { level: prev.level, sector: prev.sector, tx: prev.tx, ty: prev.ty, tz: prev.tz });
+      }
+    } else {
+      this.brain = this.layout(fresh.nodes, s);
+      this.layoutKey = layoutKey;
+    }
     for (const n of fresh.nodes) {
       const prev = this.nodesById.get(n.id);
       // Keep positions across edits; new notes start in their slot.
@@ -386,6 +406,17 @@ export class BrainGraphRenderer {
     if (this.selected) this.renderDrawer();
     else if (this.panel === "drawer") this.setPanel("none");
     this.writeFocusLinks();
+    // Notes touched before they were indexed (e.g. just created) light up now.
+    const now = Date.now();
+    for (const [id, h] of this.highlights) if (h.until > now && this.indexById.has(id)) this.animated.add(id);
+    // The brain grew or shrank: refit, unless the user has zoomed in on purpose.
+    if (Math.abs(this.brain.radius - oldR) > 0.5) {
+      if (this.userZoomed) {
+        this.fitDist = this.fitDistance();
+        this.controls.minDistance = this.brain.radius * 1.2;
+        this.controls.maxDistance = this.fitDist * 4;
+      } else this.placeCamera();
+    }
     this.settleTicks = 0;
     this.dirty = true;
   }
@@ -474,7 +505,8 @@ export class BrainGraphRenderer {
       return n.level === 5 ? c.lerp(BG, 0.4) : c;
     });
     this.nodes.forEach((_, i) => this.mesh!.setColorAt(i, this.baseColors[i]));
-    this.mesh!.instanceColor!.needsUpdate = true;
+    // three.js creates instanceColor on the first setColorAt, so an empty graph has none.
+    if (this.mesh?.instanceColor) this.mesh.instanceColor.needsUpdate = true;
     this.glow.setCount(this.nodes.length);
     this.nodes.forEach((n, i) => this.writeGlow(i, this.baseColors[i], this.pulses.get(n.id) ?? 0));
     this.glow.commit();
@@ -665,7 +697,14 @@ export class BrainGraphRenderer {
 
   // ---------------------------------------------------------------- animation loop
 
-  private onVisibility = () => this.setPaused(document.hidden);
+  private onVisibility = () => {
+    this.docHidden = document.hidden;
+    this.updatePaused();
+  };
+
+  private updatePaused() {
+    this.setPaused(this.offscreen || this.docHidden);
+  }
 
   private setPaused(paused: boolean) {
     if (paused === this.paused) return;
@@ -789,7 +828,8 @@ export class BrainGraphRenderer {
       this.writeGlow(i, glowPulse > 0 ? this.colorOf(this.nodes[i]) : c, glowPulse);
       if (!busy) this.animated.delete(id);
     }
-    this.mesh!.instanceColor!.needsUpdate = true;
+    // three.js creates instanceColor on the first setColorAt, so an empty graph has none.
+    if (this.mesh?.instanceColor) this.mesh.instanceColor.needsUpdate = true;
     this.mesh!.instanceMatrix.needsUpdate = true;
     this.glow.commit();
     this.dirty = true;
@@ -979,7 +1019,10 @@ export class BrainGraphRenderer {
         const out = row.appendChild(el("span", "bg3d-row-value"));
         const input = row.appendChild(el("input", "bg3d-range")) as HTMLInputElement;
         Object.assign(input, { type: "range", min: String(c.min), max: String(c.max), step: String(c.step) });
-        input.addEventListener("input", () => change(c.key, Number(input.value)));
+        // Layout sliders re-run the layout, so they apply on release; the rest apply live.
+        const heavy = c.key === "nodeSpacing" || c.key === "clusterGap" || c.key === "shellThickness";
+        input.addEventListener(heavy ? "change" : "input", () => change(c.key, Number(input.value)));
+        if (heavy) input.addEventListener("input", () => (out.textContent = fmt(Number(input.value))));
         this.settingInputs.push((s) => {
           input.value = String(s[c.key]);
           out.textContent = fmt(s[c.key] as number);

@@ -80,3 +80,30 @@ test("layout places every note on the shell, with and without areas", () => {
     assert.equal(l.clusters.size, new Set(g.nodes.map((n) => n.group)).size);
   }
 });
+
+test("gutter carving matches a brute-force check", async () => {
+  const { carveGutters, fibonacci } = await import("../src/layout");
+  const points = fibonacci(3000);
+  const owner = Int32Array.from(points, (p) => (p[0] > 0.2 ? 0 : p[1] > 0 ? 1 : 2));
+  const gap = 0.12;
+  const brute = Int32Array.from(owner);
+  for (let p = 0; p < points.length; p++)
+    for (let q = 0; q < points.length; q++) {
+      if (owner[q] === owner[p] || owner[q] > owner[p]) continue;
+      const d = points[p][0] * points[q][0] + points[p][1] * points[q][1] + points[p][2] * points[q][2];
+      if (d > Math.cos(gap)) {
+        brute[p] = -1;
+        break;
+      }
+    }
+  assert.deepEqual([...carveGutters(points, owner, gap)], [...brute]);
+});
+
+test("layout of 10,000 notes finishes in a few seconds", () => {
+  const paths: string[] = [];
+  for (let f = 0; f < 60; f++) for (let i = 0; i < 10_000 / 60; i++) paths.push(`Folder ${f}/n${i}.md`);
+  const g = buildGraph(paths, {}, new Set(), { hideOrphans: false, hideLogs: false });
+  const t = Date.now();
+  layoutNodes(g.nodes, { nodeSpacing: 1, clusterGap: 1.5, thickness: 0.06 });
+  assert.ok(Date.now() - t < 4000, `took ${Date.now() - t} ms`);
+});
