@@ -324,7 +324,7 @@ export class BrainGraphRenderer {
     this.focusLinks.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
-    this.root.innerHTML = "";
+    this.root.replaceChildren();
   }
 
   // ---------------------------------------------------------------- graph data
@@ -914,7 +914,7 @@ export class BrainGraphRenderer {
   private renderDrawer() {
     const n = this.selected;
     const d = this.drawerEl;
-    d.innerHTML = "";
+    d.replaceChildren();
     if (!n) return;
     const head = d.appendChild(el("div", "bg3d-drawer-head"));
     const group = head.appendChild(el("div", "bg3d-drawer-group"));
@@ -1002,14 +1002,16 @@ export class BrainGraphRenderer {
   private renderStats() {
     const open = this.nodes.filter((n) => n.openIssue).length;
     const num = (v: number) => v.toLocaleString("en-US");
-    this.statsEl.innerHTML =
-      `${num(this.nodes.length)} notes · ${num(this.linkRefs.length)} links` +
-      (open ? ` · <span class="bg3d-alert">${open} open issues</span>` : "");
+    this.statsEl.replaceChildren(`${num(this.nodes.length)} notes · ${num(this.linkRefs.length)} links`);
+    if (open) {
+      this.statsEl.append(" · ");
+      this.statsEl.appendChild(el("span", "bg3d-alert")).textContent = `${open} open issues`;
+    }
   }
 
   private renderLegend() {
     const groups = legendOrder(new Set(this.nodes.map((n) => n.group)), this.settings.areaFolders);
-    this.legendEl.innerHTML = "";
+    this.legendEl.replaceChildren();
     for (const g of groups) {
       const r = this.legendEl.appendChild(el("button", "bg3d-legend-row")) as HTMLButtonElement;
       const dot = r.appendChild(el("span", "bg3d-dot"));
@@ -1029,7 +1031,7 @@ export class BrainGraphRenderer {
   private renderActivity() {
     const now = Date.now();
     const live = this.activity.filter((a) => now - a.ts < this.settings.activitySeconds * 1000);
-    this.activityEl.innerHTML = "";
+    this.activityEl.replaceChildren();
     this.activityWrap.style.display = live.length ? "" : "none";
     for (const a of live.slice(0, 6)) {
       const r = this.activityEl.appendChild(el("div", `bg3d-act is-${a.kind}`));
