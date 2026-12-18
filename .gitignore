@@ -1,0 +1,10 @@
+node_modules/
+main.js
+*.js.map
+data.json
+graft/
+# Vault export used by the screenshot harness: real note titles, never commit.
+harness/graph.json
+harness/harness.js
+.DS_Store
+.ignore
