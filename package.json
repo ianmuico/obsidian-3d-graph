@@ -1,0 +1,36 @@
+{
+  "name": "obsidian-3d-graph",
+  "version": "1.0.0",
+  "description": "Obsidian plugin: your vault as an interactive 3D graph.",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "test": "node scripts/test.mjs",
+    "harness": "node esbuild.config.mjs harness",
+    "demo-vault": "node scripts/make-demo-vault.mjs"
+  },
+  "keywords": [
+    "obsidian",
+    "graph",
+    "3d"
+  ],
+  "author": "Ian Muico",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/three": "^0.187.0",
+    "builtin-modules": "^3.3.0",
+    "esbuild": "^0.25.0",
+    "obsidian": "latest",
+    "tslib": "^2.6.0",
+    "typescript": "^5.4.0"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ianmuico/obsidian-3d-graph.git"
+  }
+}
