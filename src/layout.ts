@@ -242,7 +242,7 @@ export function layoutNodes(nodes: GraphNode[], opts: LayoutOptions): BrainLayou
     const side = sideOf(g, areas);
     (side < 0 ? others : bySide[side]).push(i);
   });
-  const start: V3[] = new Array(groups.length);
+  const start: V3[] = groups.map((): V3 => [0, 0, 1]);
   const band = 360 / Math.max(1, areas.length);
   const pad = Math.min(20, band * 0.11);
   bySide.forEach((list, side) => {
@@ -277,7 +277,7 @@ export function layoutNodes(nodes: GraphNode[], opts: LayoutOptions): BrainLayou
     const raw = partition(points, seeds, caps, round === 0 ? 6 : 4);
     const spacingAngle = Math.sqrt((4 * Math.PI) / slots);
     owner = carveGutters(points, raw, gapRows * spacingAngle * 0.95);
-    const kept = new Array(groups.length).fill(0);
+    const kept = new Array<number>(groups.length).fill(0);
     for (let p = 0; p < owner.length; p++) if (owner[p] >= 0) kept[owner[p]]++;
     const short = counts.reduce((a, c, g) => a + Math.max(0, c - kept[g]), 0);
     const spare = kept.reduce((a, k, g) => a + Math.max(0, k - counts[g]), 0);

@@ -104,6 +104,7 @@ scripts/graph-touch.sh -w "Projects/Apollo/decisions.md"   # report a write
 npm install
 npm run build     # type-check, then bundle to main.js
 npm test          # unit tests
+npm run lint      # Obsidian's eslint rules (eslint-plugin-obsidianmd)
 npm run dev       # rebuild main.js on save
 ```
 

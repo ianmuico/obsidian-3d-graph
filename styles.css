@@ -37,6 +37,10 @@
 .bg3d-label.is-area { font-size: 10px; letter-spacing: 0.1em; }
 .bg3d-label.is-hover { font-size: 12px; font-weight: 500; color: #fff; display: none; z-index: 2; }
 .bg3d-label.is-selected { font-size: 13px; font-weight: 600; color: #fff; display: none; z-index: 3; }
+.bg3d-label.is-hover.is-shown,
+.bg3d-label.is-selected.is-shown { display: block; }
+.bg3d-activity-wrap.is-empty { display: none; }
+.bg3d-canvas canvas.is-pointer { cursor: pointer; }
 
 /* Left column: title, counts, search, legend, activity. */
 .bg3d-hud {

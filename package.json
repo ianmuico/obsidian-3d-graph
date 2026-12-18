@@ -1,6 +1,6 @@
 {
   "name": "obsidian-3d-graph",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Obsidian plugin: your vault as an interactive 3D graph.",
   "main": "main.js",
   "scripts": {
@@ -8,7 +8,8 @@
     "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
     "test": "node scripts/test.mjs",
     "harness": "node esbuild.config.mjs harness",
-    "demo-vault": "node scripts/make-demo-vault.mjs"
+    "demo-vault": "node scripts/make-demo-vault.mjs",
+    "lint": "eslint ."
   },
   "keywords": [
     "obsidian",
@@ -20,11 +21,13 @@
   "devDependencies": {
     "@types/node": "^20.0.0",
     "@types/three": "^0.187.0",
-    "builtin-modules": "^3.3.0",
     "esbuild": "^0.25.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-obsidianmd": "^0.6.0",
     "obsidian": "latest",
     "tslib": "^2.6.0",
-    "typescript": "^5.4.0"
+    "typescript": "^5.4.0",
+    "typescript-eslint": "^8.76.0"
   },
   "dependencies": {
     "three": "^0.187.0"

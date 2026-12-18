@@ -188,7 +188,7 @@ export class BrainGraphRenderer {
       this.updatePaused();
     });
     this.observer.observe(root);
-    document.addEventListener("visibilitychange", this.onVisibility);
+    this.root.ownerDocument.addEventListener("visibilitychange", this.onVisibility);
     this.start();
   }
 
@@ -318,9 +318,9 @@ export class BrainGraphRenderer {
   }
 
   destroy() {
-    cancelAnimationFrame(this.raf);
+    window.cancelAnimationFrame(this.raf);
     this.observer.disconnect();
-    document.removeEventListener("visibilitychange", this.onVisibility);
+    this.root.ownerDocument.removeEventListener("visibilitychange", this.onVisibility);
     this.root.removeEventListener("keydown", this.onKey);
     this.controls.dispose();
     this.signals.dispose();
@@ -530,7 +530,7 @@ export class BrainGraphRenderer {
 
   private writeInstance(i: number, scale = 1) {
     const n = this.nodes[i];
-    this.tmpM.compose(this.tmpV.set(n.x!, n.y!, n.z!), this.tmpQ, this.tmpS.setScalar(this.radii[i] * this.settings.nodeSize * scale));
+    this.tmpM.compose(this.tmpV.set(n.x!, n.y!, n.z), this.tmpQ, this.tmpS.setScalar(this.radii[i] * this.settings.nodeSize * scale));
     this.mesh!.setMatrixAt(i, this.tmpM);
   }
 
@@ -686,19 +686,19 @@ export class BrainGraphRenderer {
     if (node === this.hovered) return;
     const prev = this.hovered;
     this.hovered = node;
-    this.renderer.domElement.style.cursor = node ? "pointer" : "";
+    this.renderer.domElement.classList.toggle("is-pointer", !!node);
     if (prev) this.animated.add(prev.id);
     if (node) this.animated.add(node.id);
     this.writeFocusLinks();
     this.hoverLabel.textContent = node ? node.name : "";
-    this.hoverLabel.style.display = node && node !== this.selected ? "block" : "none";
+    this.hoverLabel.classList.toggle("is-shown", !!node && node !== this.selected);
     this.dirty = true;
   }
 
   // ---------------------------------------------------------------- animation loop
 
   private onVisibility = () => {
-    this.docHidden = document.hidden;
+    this.docHidden = this.root.ownerDocument.hidden;
     this.updatePaused();
   };
 
@@ -709,7 +709,7 @@ export class BrainGraphRenderer {
   private setPaused(paused: boolean) {
     if (paused === this.paused) return;
     this.paused = paused;
-    cancelAnimationFrame(this.raf);
+    window.cancelAnimationFrame(this.raf);
     if (!paused) this.start();
   }
 
@@ -719,10 +719,10 @@ export class BrainGraphRenderer {
       if (this.paused) return;
       const dt = Math.min(0.05, (now - this.last) / 1000);
       this.last = now;
-      this.raf = requestAnimationFrame(frame);
+      this.raf = window.requestAnimationFrame(frame);
       this.tick(dt);
     };
-    this.raf = requestAnimationFrame(frame);
+    this.raf = window.requestAnimationFrame(frame);
   }
 
   private pulse(id: string, amount: number) {
@@ -867,12 +867,12 @@ export class BrainGraphRenderer {
     // Pixels per world unit at distance 1, to lift each label just above its sphere.
     const focal = this.height / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const project = (n: GraphNode, e: HTMLDivElement, worldR: number) => {
-      this.v.set(n.x!, n.y!, n.z!);
+      this.v.set(n.x!, n.y!, n.z);
       const dist = this.v.distanceTo(this.camera.position);
       const offset = 4 + (worldR * focal) / Math.max(1, dist);
       this.v.project(this.camera);
       if (this.v.z > 1) {
-        e.style.opacity = "0";
+        setOpacity(e, 0);
         return false;
       }
       const x = (this.v.x * 0.5 + 0.5) * this.viewW;
@@ -880,7 +880,7 @@ export class BrainGraphRenderer {
       e.style.transform = `translate(${x.toFixed(1)}px, ${(y - offset).toFixed(1)}px) translate(-50%, -100%)`;
       // Labels on the far side of the brain are dimmed so front clusters read first.
       const far = dist > this.camera.position.length() + this.brain.radius * 0.4;
-      e.style.opacity = this.selected && e !== this.selectLabel && e !== this.hoverLabel ? "0.3" : far ? "0.45" : "1";
+      setOpacity(e, this.selected && e !== this.selectLabel && e !== this.hoverLabel ? 0.3 : far ? 0.45 : 1);
       return true;
     };
     const placed: { x: number; y: number; w: number }[] = [];
@@ -888,23 +888,23 @@ export class BrainGraphRenderer {
     const hudH = this.hudBox.h + 12;
     for (const l of this.labels) {
       if (l.node === this.selected) {
-        l.el.style.opacity = "0";
+        setOpacity(l.el, 0);
         continue;
       }
       if (!project(l.node, l.el, this.worldRadius(l.node) * 1.6)) continue;
       // Hide a label that would sit under the HUD or overlap one already shown.
       const x = (this.v.x * 0.5 + 0.5) * this.viewW;
       const y = (-this.v.y * 0.5 + 0.5) * this.height;
-      const w = l.el.textContent!.length * 7;
-      if (x - w / 2 < hudW && y < hudH + 20) l.el.style.opacity = "0";
-      else if (placed.some((p) => Math.abs(p.x - x) < (p.w + w) / 2 + 6 && Math.abs(p.y - y) < 16)) l.el.style.opacity = "0";
+      const w = l.el.textContent.length * 7;
+      if (x - w / 2 < hudW && y < hudH + 20) setOpacity(l.el, 0);
+      else if (placed.some((p) => Math.abs(p.x - x) < (p.w + w) / 2 + 6 && Math.abs(p.y - y) < 16)) setOpacity(l.el, 0);
       else placed.push({ x, y, w });
     }
     if (this.selected) {
       this.selectLabel.textContent = this.selected.name;
-      this.selectLabel.style.display = "block";
+      this.selectLabel.classList.add("is-shown");
       project(this.selected, this.selectLabel, this.worldRadius(this.selected) * 1.3);
-    } else this.selectLabel.style.display = "none";
+    } else this.selectLabel.classList.remove("is-shown");
     if (this.hovered && this.hovered !== this.selected) project(this.hovered, this.hoverLabel, this.worldRadius(this.hovered) * 1.3);
   }
 
@@ -914,7 +914,7 @@ export class BrainGraphRenderer {
     const hud = (this.hudEl = this.root.appendChild(el("div", "bg3d-hud")));
     hud.appendChild(el("div", "bg3d-title")).textContent = "Brain";
     this.statsEl = hud.appendChild(el("div", "bg3d-stats"));
-    const search = hud.appendChild(el("input", "bg3d-search")) as HTMLInputElement;
+    const search = hud.appendChild(el("input", "bg3d-search"));
     search.type = "search";
     search.placeholder = "Filter notes";
     search.addEventListener("input", () => {
@@ -924,7 +924,7 @@ export class BrainGraphRenderer {
       this.dirty = true;
     });
     // Groups: collapsed by default so the graph has room; the clusters carry their own labels.
-    this.groupsBtn = hud.appendChild(el("button", "bg3d-link bg3d-toggle")) as HTMLButtonElement;
+    this.groupsBtn = hud.appendChild(el("button", "bg3d-link bg3d-toggle"));
     this.groupsBtn.addEventListener("click", () => {
       this.legendEl.classList.toggle("is-open");
       this.renderGroupsBtn();
@@ -936,7 +936,7 @@ export class BrainGraphRenderer {
     this.activityEl = this.activityWrap.appendChild(el("div", "bg3d-activity"));
 
     const corner = this.root.appendChild(el("div", "bg3d-corner"));
-    const gear = corner.appendChild(el("button", "bg3d-link")) as HTMLButtonElement;
+    const gear = corner.appendChild(el("button", "bg3d-link"));
     gear.textContent = "Settings";
     gear.addEventListener("click", () => this.showSettings(this.panel !== "settings"));
     this.fpsEl = this.root.appendChild(el("div", "bg3d-fps"));
@@ -961,14 +961,14 @@ export class BrainGraphRenderer {
     const dot = group.appendChild(el("span", "bg3d-dot"));
     dot.style.background = this.palette.get(n.group) ?? "";
     group.appendChild(el("span", "")).textContent = n.group === "Other" ? "Other" : groupLabel(n.group);
-    const close = head.appendChild(el("button", "bg3d-link")) as HTMLButtonElement;
+    const close = head.appendChild(el("button", "bg3d-link"));
     close.textContent = "Close";
     close.addEventListener("click", () => this.closeDrawer());
 
     d.appendChild(el("div", "bg3d-drawer-title")).textContent = n.name;
     d.appendChild(el("div", "bg3d-drawer-path")).textContent = n.id;
     if (n.openIssue) d.appendChild(el("div", "bg3d-drawer-issue")).textContent = "Open issue";
-    const open = d.appendChild(el("button", "bg3d-button")) as HTMLButtonElement;
+    const open = d.appendChild(el("button", "bg3d-button"));
     open.textContent = "Open note";
     open.addEventListener("click", () => this.opts.onOpen(n.id));
 
@@ -976,7 +976,7 @@ export class BrainGraphRenderer {
     d.appendChild(el("div", "bg3d-heading")).textContent = linked.length === 1 ? "1 linked note" : `${linked.length} linked notes`;
     const list = d.appendChild(el("div", "bg3d-drawer-list"));
     for (const m of linked) {
-      const row = list.appendChild(el("button", "bg3d-drawer-row")) as HTMLButtonElement;
+      const row = list.appendChild(el("button", "bg3d-drawer-row"));
       const dt = row.appendChild(el("span", "bg3d-dot"));
       dt.style.background = this.palette.get(m.group) ?? "";
       row.appendChild(el("span", "bg3d-drawer-name")).textContent = m.name;
@@ -993,12 +993,12 @@ export class BrainGraphRenderer {
     this.settingsEl = this.root.appendChild(el("div", "bg3d-settings"));
     const head = this.settingsEl.appendChild(el("div", "bg3d-settings-head"));
     head.appendChild(el("div", "bg3d-title")).textContent = "Settings";
-    const close = head.appendChild(el("button", "bg3d-link")) as HTMLButtonElement;
+    const close = head.appendChild(el("button", "bg3d-link"));
     close.textContent = "Close";
     close.addEventListener("click", () => this.showSettings(false));
 
     const change = (key: keyof BrainGraphSettings, value: unknown) => {
-      const next = { ...this.settings, [key]: value } as BrainGraphSettings;
+      const next = { ...this.settings, [key]: value };
       this.applySettings(next);
       this.opts.onSettingsChange?.(next);
     };
@@ -1007,7 +1007,7 @@ export class BrainGraphRenderer {
       row.title = c.desc;
       row.appendChild(el("span", "bg3d-row-name")).textContent = c.name;
       if (c.kind === "button") {
-        const btn = row.appendChild(el("button", "bg3d-button bg3d-row-button")) as HTMLButtonElement;
+        const btn = row.appendChild(el("button", "bg3d-button bg3d-row-button"));
         btn.textContent = c.label;
         btn.addEventListener("click", (e) => {
           e.preventDefault();
@@ -1017,18 +1017,18 @@ export class BrainGraphRenderer {
       }
       if (c.kind === "slider") {
         const out = row.appendChild(el("span", "bg3d-row-value"));
-        const input = row.appendChild(el("input", "bg3d-range")) as HTMLInputElement;
+        const input = row.appendChild(el("input", "bg3d-range"));
         Object.assign(input, { type: "range", min: String(c.min), max: String(c.max), step: String(c.step) });
         // Layout sliders re-run the layout, so they apply on release; the rest apply live.
         const heavy = c.key === "nodeSpacing" || c.key === "clusterGap" || c.key === "shellThickness";
         input.addEventListener(heavy ? "change" : "input", () => change(c.key, Number(input.value)));
         if (heavy) input.addEventListener("input", () => (out.textContent = fmt(Number(input.value))));
         this.settingInputs.push((s) => {
-          input.value = String(s[c.key]);
+          input.value = String(Number(s[c.key]));
           out.textContent = fmt(s[c.key] as number);
         });
       } else {
-        const input = row.appendChild(el("input", "bg3d-check")) as HTMLInputElement;
+        const input = row.appendChild(el("input", "bg3d-check"));
         input.type = "checkbox";
         input.addEventListener("change", () => change(c.key, input.checked));
         this.settingInputs.push((s) => (input.checked = Boolean(s[c.key])));
@@ -1056,7 +1056,7 @@ export class BrainGraphRenderer {
     const groups = legendOrder(new Set(this.nodes.map((n) => n.group)), this.settings.areaFolders);
     this.legendEl.replaceChildren();
     for (const g of groups) {
-      const r = this.legendEl.appendChild(el("button", "bg3d-legend-row")) as HTMLButtonElement;
+      const r = this.legendEl.appendChild(el("button", "bg3d-legend-row"));
       const dot = r.appendChild(el("span", "bg3d-dot"));
       dot.style.background = this.palette.get(g) ?? "";
       r.appendChild(el("span", "bg3d-legend-name")).textContent = groupLabel(g);
@@ -1075,7 +1075,7 @@ export class BrainGraphRenderer {
     const now = Date.now();
     const live = this.activity.filter((a) => now - a.ts < this.settings.activitySeconds * 1000);
     this.activityEl.replaceChildren();
-    this.activityWrap.style.display = live.length ? "" : "none";
+    this.activityWrap.classList.toggle("is-empty", !live.length);
     for (const a of live.slice(0, 6)) {
       const r = this.activityEl.appendChild(el("div", `bg3d-act is-${a.kind}`));
       r.appendChild(el("span", "bg3d-act-name")).textContent = a.name;
@@ -1139,8 +1139,13 @@ class LinkSet {
   }
 }
 
+/** Label opacity changes every frame with the camera, so it is set inline. */
+function setOpacity(e: HTMLElement, opacity: number) {
+  e.style.opacity = String(opacity);
+}
+
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
+  const e = activeDocument.createElement(tag);
   e.className = cls;
   return e;
 }

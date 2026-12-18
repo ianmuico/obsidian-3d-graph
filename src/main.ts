@@ -22,7 +22,7 @@ export default class BrainGraph3DPlugin extends Plugin {
   private activitySeen = new Set<string>();
 
   async onload() {
-    this.settings = cleanSettings(await this.loadData());
+    this.settings = cleanSettings((await this.loadData()) as Record<string, unknown> | null);
 
     this.registerView(VIEW_TYPE, (leaf) => new BrainGraphView(leaf, this));
     this.addRibbonIcon("orbit", "Open Brain Graph 3D", () => this.activateView());
@@ -37,7 +37,7 @@ export default class BrainGraph3DPlugin extends Plugin {
       this.registerEvent(vault.on("create", (f) => f instanceof TFile && this.touch(f.path, "write")));
       this.registerEvent(vault.on("modify", (f) => f instanceof TFile && this.touch(f.path, "write")));
       await this.pollActivityFile();
-      this.registerInterval(window.setInterval(() => this.pollActivityFile(), 1500));
+      this.registerInterval(window.setInterval(() => void this.pollActivityFile(), 1500));
     });
 
     this.registerEvent(metadataCache.on("resolved", () => this.refreshViews()));
@@ -104,7 +104,7 @@ export default class BrainGraph3DPlugin extends Plugin {
   }
 
   activityPath() {
-    return `${this.manifest.dir ?? ".obsidian/plugins/brain-graph-3d"}/activity.jsonl`;
+    return `${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/activity.jsonl`;
   }
 
   recentActivity() {
@@ -174,6 +174,6 @@ export default class BrainGraph3DPlugin extends Plugin {
       leaf = workspace.getLeaf("tab");
       await leaf.setViewState({ type: VIEW_TYPE, active: true });
     }
-    workspace.revealLeaf(leaf);
+    void workspace.revealLeaf(leaf);
   }
 }

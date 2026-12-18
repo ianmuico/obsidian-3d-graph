@@ -1,4 +1,4 @@
-import { App, PluginSettingTab, Setting } from "obsidian";
+import { App, normalizePath, PluginSettingTab, Setting } from "obsidian";
 import type BrainGraph3DPlugin from "./main";
 import {
   BrainGraphSettings,
@@ -22,7 +22,7 @@ export class BrainGraphSettingTab extends PluginSettingTab {
     });
     const s = this.plugin.settings;
     const set = (key: keyof BrainGraphSettings, value: unknown) =>
-      this.plugin.updateSettings({ ...this.plugin.settings, [key]: value } as BrainGraphSettings);
+      this.plugin.updateSettings({ ...this.plugin.settings, [key]: value });
 
     for (const c of CONTROLS) {
       const row = new Setting(containerEl).setName(c.name).setDesc(c.desc);
@@ -53,8 +53,8 @@ export class BrainGraphSettingTab extends PluginSettingTab {
         t.inputEl.rows = 4;
         // Rebuild once the field loses focus, not on every keystroke.
         t.inputEl.addEventListener("change", () => {
-          const areas = parseAreaFolders(t.getValue());
-          set("areaFolders", areas);
+          const areas = parseAreaFolders(t.getValue()).map((a) => ({ ...a, folder: normalizePath(a.folder) }));
+          void set("areaFolders", areas);
           t.setValue(formatAreaFolders(areas));
         });
       });
@@ -66,8 +66,8 @@ export class BrainGraphSettingTab extends PluginSettingTab {
         t.setPlaceholder("Home.md").setValue(s.hiddenNotes.join("\n"));
         t.inputEl.rows = 3;
         t.inputEl.addEventListener("change", () => {
-          const notes = parseHiddenNotes(t.getValue());
-          set("hiddenNotes", notes);
+          const notes = parseHiddenNotes(t.getValue()).map((p) => normalizePath(p));
+          void set("hiddenNotes", notes);
           t.setValue(notes.join("\n"));
         });
       });

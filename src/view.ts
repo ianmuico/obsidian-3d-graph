@@ -30,12 +30,12 @@ export class BrainGraphView extends ItemView {
     this.renderer = new BrainGraphRenderer(root, {
       settings: this.plugin.settings,
       onOpen: (path) => this.openNote(path),
-      onSettingsChange: (s) => this.plugin.updateSettings(s, this),
+      onSettingsChange: (s) => void this.plugin.updateSettings(s, this),
     });
     this.refresh();
     for (const a of this.plugin.recentActivity()) this.renderer.touch(a.path, a.kind, a.ts);
     // Wait a frame so the leaf has its final size.
-    requestAnimationFrame(() => this.onResize());
+    window.requestAnimationFrame(() => this.onResize());
   }
 
   async onClose() {
@@ -71,7 +71,7 @@ export class BrainGraphView extends ItemView {
     // Reuse an existing note tab so clicking around doesn't pile up tabs; otherwise open
     // beside the graph so it stays visible.
     const leaf = this.app.workspace.getLeavesOfType("markdown")[0] ?? this.app.workspace.getLeaf("split", "vertical");
-    leaf.openFile(file);
-    this.app.workspace.revealLeaf(leaf);
+    void leaf.openFile(file);
+    void this.app.workspace.revealLeaf(leaf);
   }
 }

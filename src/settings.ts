@@ -84,13 +84,13 @@ export function cleanSettings(saved: Record<string, unknown> | null | undefined)
       if (typeof saved[k] === typeof out[k]) out[k] = saved[k];
     }
     if (Array.isArray(saved.areaFolders)) {
-      const lines = saved.areaFolders
-        .filter((a): a is AreaFolder => !!a && typeof a.folder === "string")
+      const lines = (saved.areaFolders as unknown[])
+        .filter((a): a is AreaFolder => typeof a === "object" && a !== null && typeof (a as AreaFolder).folder === "string")
         .map((a) => (typeof a.color === "string" && a.color ? `${a.folder} = ${a.color}` : a.folder));
       out.areaFolders = parseAreaFolders(lines.join("\n"));
     }
     if (Array.isArray(saved.hiddenNotes)) {
-      out.hiddenNotes = parseHiddenNotes(saved.hiddenNotes.filter((p) => typeof p === "string").join("\n"));
+      out.hiddenNotes = parseHiddenNotes((saved.hiddenNotes as unknown[]).filter((p): p is string => typeof p === "string").join("\n"));
     }
     // v0.1 stored hideLogs. Renamed keys (v0.4 signal*, v0.7 nodeSpacing/clusterGap) start from the new defaults.
     if (typeof saved.hideLogs === "boolean" && saved.showLogRing === undefined) out.showLogRing = !saved.hideLogs;
